@@ -63,6 +63,7 @@ function MerchPreorderForm({ selectedFormId = null, onBack = null }) {
   const { formId: routeFormId } = useParams();
   const formId = selectedFormId || routeFormId;
   const { user, profile, refreshProfile } = useAuth();
+  const isAdmin = profile?.role === "admin";
   const navigate = useNavigate();
   const [merch, setMerch] = useState(null);
   const [churches, setChurches] = useState([]);
@@ -96,7 +97,7 @@ function MerchPreorderForm({ selectedFormId = null, onBack = null }) {
     Promise.all([
       getMerchForm(formId),
       listLocalChurches({ activeOnly: true }),
-      getMyMerchPreorder(formId),
+      getMyMerchPreorder(formId, user.id),
       getMyMembers(user.id),
       refreshProfile().catch(() => getMyProfile(user.id)),
     ])
@@ -292,7 +293,7 @@ function MerchPreorderForm({ selectedFormId = null, onBack = null }) {
   const submit = async (event) => {
     event.preventDefault();
     setError("");
-    if (!hasCompleteProfileName(profile)) {
+    if (!isAdmin && !hasCompleteProfileName(profile)) {
       navigate("/user/profile?completeName=1", {
         state: {
           message:
@@ -631,13 +632,34 @@ function MerchPreorderForm({ selectedFormId = null, onBack = null }) {
             <label className="text-sm font-semibold">
               Local Church{" "}
               <span className="text-xs font-normal text-slate-400">
-                (from your registration)
+                {isAdmin ? "(select for this submission)" : "(from your registration)"}
               </span>
-              <input
-                readOnly
-                value={selectedChurch?.name || "No registered local church"}
-                className={`${inputClass} bg-slate-100 font-semibold text-slate-700`}
-              />
+              {isAdmin ? (
+                <select
+                  required
+                  value={form.local_church_id}
+                  onChange={(e) =>
+                    setForm((current) => ({
+                      ...current,
+                      local_church_id: e.target.value,
+                    }))
+                  }
+                  className={inputClass}
+                >
+                  <option value="">Select local church</option>
+                  {churches.map((church) => (
+                    <option key={church.id} value={church.id}>
+                      {church.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  readOnly
+                  value={selectedChurch?.name || "No registered local church"}
+                  className={`${inputClass} bg-slate-100 font-semibold text-slate-700`}
+                />
+              )}
             </label>
             <label className="text-sm font-semibold">
               Local Church President

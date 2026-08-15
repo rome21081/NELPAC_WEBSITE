@@ -46,7 +46,7 @@ exception when duplicate_object then null;
 end $$;
 
 do $$ begin
-  create type public.nelpac_district as enum ('ISED', 'ISIED');
+  create type public.nelpac_district as enum ('ISED', 'ISIED', 'ADMIN-ANNUAL');
 exception when duplicate_object then null;
 end $$;
 
@@ -656,7 +656,8 @@ values
   ('Villa Magat UMC', 'ISIED', true),
   ('Villa Marcos MC', 'ISIED', true),
   ('Wesley UMC', 'ISIED', true),
-  ('Zion UMC', 'ISIED', true)
+  ('Zion UMC', 'ISIED', true),
+  ('ADMIN-ANNUAL', 'ADMIN-ANNUAL', true)
 on conflict (name, district) do update
 set
   is_active = excluded.is_active,

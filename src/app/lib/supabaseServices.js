@@ -230,13 +230,15 @@ async function listMyChurchMembers() {
 async function getMyEventRegistration(
   eventId,
   registrationType = "Pre-Registration",
+  submittedBy = null,
 ) {
-  const { data, error } = await requireSupabase()
+  let query = requireSupabase()
     .from("event_registrations")
     .select("*, event_registration_delegates(*), event_registration_supplements(*)")
     .eq("event_id", eventId)
-    .eq("registration_type", registrationType)
-    .maybeSingle();
+    .eq("registration_type", registrationType);
+  if (submittedBy) query = query.eq("submitted_by", submittedBy);
+  const { data, error } = await query.maybeSingle();
   if (error) throw error;
   return data;
 }
@@ -436,12 +438,13 @@ async function saveMerchForm(form) {
   return data;
 }
 
-async function getMyMerchPreorder(formId) {
-  const { data, error } = await requireSupabase()
+async function getMyMerchPreorder(formId, submittedBy = null) {
+  let query = requireSupabase()
     .from("merch_preorders")
     .select("*, merch_shirt_order_items(*), merch_preorder_supplements(*)")
-    .eq("form_id", formId)
-    .maybeSingle();
+    .eq("form_id", formId);
+  if (submittedBy) query = query.eq("submitted_by", submittedBy);
+  const { data, error } = await query.maybeSingle();
   if (error) throw error;
   return data;
 }

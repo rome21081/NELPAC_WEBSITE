@@ -15,10 +15,11 @@ import {
   UserRoundCheck,
   Shield,
   FileCheck2,
+  AlertTriangle,
 } from "lucide-react";
 import { LoadingState } from "./DataState";
 import { NotificationCenter } from "./NotificationCenter";
-import { getProfileDisplayName } from "../lib/profileNames";
+import { getProfileDisplayName, hasCompleteProfileName } from "../lib/profileNames";
 import { useAuth } from "../lib/authContext";
 import { useSupabaseData } from "../lib/useSupabaseData";
 import {
@@ -26,6 +27,7 @@ import {
   markNotificationRead,
 } from "../lib/supabaseServices";
 import nelpacLogo from "../../../NELPAC-LOGO.jpg";
+const ADMIN_ANNUAL_VALUE = "ADMIN-ANNUAL";
 const navItems = [
   { icon: LayoutDashboard, label: "Dashboard", path: "/admin" },
   { icon: Users, label: "Church Members DB", path: "/admin/youth-database" },
@@ -47,6 +49,7 @@ function AdminLayout() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notificationError, setNotificationError] = useState("");
+  const [profilePromptDismissed, setProfilePromptDismissed] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const isActive = (path) => {
@@ -95,6 +98,17 @@ function AdminLayout() {
     profile,
     profile.email || "No name provided.",
   );
+  const missingProfileDetails = [
+    profile.full_name?.trim().split(/\s+/).filter(Boolean).length >= 2
+      ? null
+      : "First name and last name",
+    profile.contact_number?.trim() ? null : "Contact number",
+    profile.local_church_id ? null : ADMIN_ANNUAL_VALUE,
+  ].filter(Boolean);
+  const showProfilePrompt =
+    !profilePromptDismissed &&
+    location.pathname !== "/admin/settings" &&
+    !hasCompleteProfileName(profile);
   const initials = displayName.charAt(0).toUpperCase();
   const logout = async () => {
     await signOut();
@@ -132,6 +146,54 @@ function AdminLayout() {
   };
   return (
     <div className="flex h-[100dvh] min-h-0 w-full overflow-hidden bg-slate-50 text-slate-900">
+      {showProfilePrompt && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-profile-required-title"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-amber-100 bg-white p-6 shadow-2xl sm:p-8">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+              <AlertTriangle size={28} />
+            </div>
+            <h2
+              id="admin-profile-required-title"
+              className="mt-5 text-2xl font-black text-slate-950"
+            >
+              Admin profile details needed
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Complete these profile values so admin submissions can use your
+              account details correctly.
+            </p>
+            <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+              <p className="text-xs font-black uppercase tracking-wider text-amber-800">
+                Blank or missing values
+              </p>
+              <ul className="mt-2 space-y-1 text-sm font-semibold text-amber-950">
+                {missingProfileDetails.map((detail) => (
+                  <li key={detail}>- {detail}</li>
+                ))}
+              </ul>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/admin/settings")}
+              className="mt-6 w-full rounded-xl bg-amber-600 px-4 py-3 text-sm font-extrabold text-white hover:bg-amber-700"
+            >
+              Update Admin Profile
+            </button>
+            <button
+              type="button"
+              onClick={() => setProfilePromptDismissed(true)}
+              className="mt-2 w-full rounded-xl px-4 py-2.5 text-sm font-bold text-slate-500 hover:bg-slate-100"
+            >
+              Remind me later
+            </button>
+          </div>
+        </div>
+      )}
       {/* Mobile overlay */}
       {mobileSidebarOpen && (
         <div

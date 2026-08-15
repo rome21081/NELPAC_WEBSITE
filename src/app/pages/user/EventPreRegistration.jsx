@@ -72,6 +72,7 @@ function EventPreRegistration({ selectedEventId = null, onBack = null, registrat
   const eventId = selectedEventId || routeEventId;
   const onsite = registrationType === "Onsite";
   const { user, profile, refreshProfile } = useAuth();
+  const isAdmin = profile?.role === "admin";
   const navigate = useNavigate();
   const [event, setEvent] = useState(null);
   const [churches, setChurches] = useState([]);
@@ -114,7 +115,7 @@ function EventPreRegistration({ selectedEventId = null, onBack = null, registrat
       getEvent(eventId),
       listLocalChurches({ activeOnly: true }),
       listMyChurchMembers(),
-      getMyEventRegistration(eventId, registrationType),
+      getMyEventRegistration(eventId, registrationType, user.id),
       getMyMembers(user.id),
       refreshProfile().catch(() => getMyProfile(user.id)),
     ])
@@ -359,7 +360,7 @@ function EventPreRegistration({ selectedEventId = null, onBack = null, registrat
   const submit = async (submitEvent) => {
     submitEvent.preventDefault();
     setError("");
-    if (!hasCompleteProfileName(profile)) {
+    if (!isAdmin && !hasCompleteProfileName(profile)) {
       navigate("/user/profile?completeName=1", {
         state: {
           message:
@@ -652,17 +653,38 @@ function EventPreRegistration({ selectedEventId = null, onBack = null, registrat
                   className={`${inputClass} bg-slate-100 font-semibold text-slate-700`}
                 />
               </label>
-              <label className="text-sm font-semibold text-slate-700">
-                Local Church{" "}
-                <span className="text-xs font-normal text-slate-400">
-                  (from your registration)
-                </span>
+            <label className="text-sm font-semibold text-slate-700">
+              Local Church{" "}
+              <span className="text-xs font-normal text-slate-400">
+                {isAdmin ? "(select for this submission)" : "(from your registration)"}
+              </span>
+              {isAdmin ? (
+                <select
+                  required
+                  value={form.local_church_id}
+                  onChange={(e) =>
+                    setForm((current) => ({
+                      ...current,
+                      local_church_id: e.target.value,
+                    }))
+                  }
+                  className={inputClass}
+                >
+                  <option value="">Select local church</option>
+                  {churches.map((church) => (
+                    <option key={church.id} value={church.id}>
+                      {church.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
                 <input
                   readOnly
                   value={selectedChurch?.name || "No registered local church"}
                   className={`${inputClass} bg-slate-100 font-semibold text-slate-700`}
                 />
-              </label>
+              )}
+            </label>
               <label className="text-sm font-semibold text-slate-700">
                 Local Church Worker
                 <input

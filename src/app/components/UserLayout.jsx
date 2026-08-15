@@ -130,7 +130,19 @@ function UserLayout() {
     navigate("/");
     return null;
   }
-  if (profile.role === "admin") {
+  const adminAllowedUserRoutes = [
+    "/user/events",
+    "/user/forms",
+    "/user/merch-preorders",
+    "/user/payment-confirmation",
+  ];
+  const adminCanSubmitFromRoute =
+    profile.role === "admin" &&
+    adminAllowedUserRoutes.some(
+      (path) =>
+        location.pathname === path || location.pathname.startsWith(`${path}/`),
+    );
+  if (profile.role === "admin" && !adminCanSubmitFromRoute) {
     navigate("/admin");
     return null;
   }
@@ -142,7 +154,8 @@ function UserLayout() {
     profile,
     profile.email || "No name provided.",
   );
-  const profileIsComplete = hasCompleteProfileName(profile);
+  const profileIsComplete =
+    profile.role === "admin" || hasCompleteProfileName(profile);
   const missingProfileDetails = [
     profile.full_name?.trim().split(/\s+/).filter(Boolean).length >= 2
       ? null
