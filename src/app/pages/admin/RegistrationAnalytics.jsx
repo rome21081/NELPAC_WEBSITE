@@ -118,7 +118,25 @@ function RegistrationAnalytics({ initialTab = "events", registrationType = null 
     [preorders, registrationType, registrations, rewardAllocations, selectedEventId, selectedMerchId, tab],
   );
   const selectedAnalytics = useMemo(() => {
-    if (tab !== "events") return baseSelectedAnalytics;
+    if (tab !== "events") {
+      const merchTotals = visibleSubmissions.reduce(
+        (totals, parent) => {
+          const records = [parent, ...(parent.merch_preorder_supplements || [])];
+          records.forEach((record) => {
+            const expectedTotal = Number(record.total_quantity || 0) * Number(record.fee_per_item || 0);
+            totals.expected += expectedTotal;
+            if (record.payment_status === "Verified") totals.verified += expectedTotal;
+          });
+          return totals;
+        },
+        { expected: 0, verified: 0 },
+      );
+      return {
+        ...baseSelectedAnalytics,
+        total_expected_payment: merchTotals.expected,
+        total_submitted_payment: merchTotals.verified,
+      };
+    }
     const submitted = visibleSubmissions.filter((item) => item.submission_status === "Submitted");
     return {
       ...baseSelectedAnalytics,
