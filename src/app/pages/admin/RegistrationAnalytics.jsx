@@ -111,7 +111,7 @@ function RegistrationAnalytics({ initialTab = "events", registrationType = null 
     () =>
       tab === "events"
         ? registrations.filter((item) => item.event_id === selectedEventId && (!registrationType || (item.registration_type || "Pre-Registration") === registrationType))
-        : preorders.filter((item) => item.form_id === selectedMerchId).map((item) => ({
+        : preorders.filter((item) => item.form_id === selectedMerchId && item.submission_status === "Submitted").map((item) => ({
             ...item,
             reward_merch_allocations: rewardAllocations.filter((allocation) => allocation.merch_form_id === selectedMerchId && allocation.local_church_id === item.local_church_id),
           })),
@@ -363,6 +363,7 @@ function RegistrationAnalytics({ initialTab = "events", registrationType = null 
 
   const options = tab === "events" ? eventAnalytics : merchAnalytics;
   const selectedVariants = variants.filter((item) => item.form_id === activeId);
+  const selectedVariantTotal = selectedVariants.reduce((total, item) => total + Number(item.total_quantity || 0), 0);
   const selectedDiscountClaims = rewardClaims.filter((item) => item.reward_type === "Discount" && item.discount_event_id === activeId);
 
   return (
@@ -414,7 +415,7 @@ function RegistrationAnalytics({ initialTab = "events", registrationType = null 
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={Building2} label="Church Submissions" value={tab === "events" ? selectedAnalytics?.registered_churches || 0 : selectedAnalytics?.churches_with_orders || 0} color={tab === "events" ? "blue" : "violet"} />
-        <StatCard icon={tab === "events" ? Users : Package} label={tab === "events" ? "Total Delegates" : "Items Ordered"} value={tab === "events" ? selectedAnalytics?.total_delegates || 0 : selectedAnalytics?.total_items_ordered || 0} />
+        <StatCard icon={tab === "events" ? Users : Package} label={tab === "events" ? "Total Delegates" : "Items Ordered"} value={tab === "events" ? selectedAnalytics?.total_delegates || 0 : selectedAnalytics?.merch_type === "Shirt" ? selectedVariantTotal : selectedAnalytics?.total_items_ordered || 0} />
         <StatCard icon={Banknote} label="Expected Payment" value={money(selectedAnalytics?.total_expected_payment)} color="amber" />
         <StatCard icon={CheckCircle2} label="Verified Paid Total" value={money(selectedAnalytics?.total_submitted_payment)} color="emerald" />
       </div>
