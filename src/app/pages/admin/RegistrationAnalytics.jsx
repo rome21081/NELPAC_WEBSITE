@@ -295,6 +295,17 @@ function RegistrationAnalytics({ initialTab = "events", registrationType = null 
     const quantity = eventMode
       ? `${record.total_delegate_count} delegates`
       : `${record.total_quantity} items`;
+    const shirtBreakdown = !eventMode
+      ? (record.merch_shirt_order_items || record.order_items || [])
+          .filter((item) => Number(item.quantity) > 0 && item.color && item.size)
+          .reduce((items, item) => {
+            const key = `${item.size}-${item.color}`;
+            const existing = items.find((entry) => entry.key === key);
+            if (existing) existing.quantity += Number(item.quantity);
+            else items.push({ key, size: item.size, color: item.color, quantity: Number(item.quantity) });
+            return items;
+          }, [])
+      : [];
     return (
       <div
         key={record.id}
@@ -319,6 +330,16 @@ function RegistrationAnalytics({ initialTab = "events", registrationType = null 
               {eventMode ? "Delegates" : "Quantity"}
             </span>
             <strong className="block text-slate-900">{quantity}</strong>
+            {shirtBreakdown.length > 0 && (
+              <div className="mt-2 space-y-1 border-t border-slate-100 pt-2">
+                <span className="block text-[10px] font-black uppercase tracking-wide text-slate-400">Order breakdown</span>
+                {shirtBreakdown.map((item) => (
+                  <span key={item.key} className="block text-xs font-bold text-slate-700">
+                    {item.quantity}{item.size} {item.color}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
           <div>
             <span className="text-xs text-slate-400">Payment</span>
@@ -364,6 +385,12 @@ function RegistrationAnalytics({ initialTab = "events", registrationType = null 
   const options = tab === "events" ? eventAnalytics : merchAnalytics;
   const selectedVariants = variants.filter((item) => item.form_id === activeId);
   const selectedVariantTotal = selectedVariants.reduce((total, item) => total + Number(item.total_quantity || 0), 0);
+  const selectedVariantGroups = selectedVariants.reduce((groups, item) => {
+    const color = item.color || "Other";
+    groups[color] ||= [];
+    groups[color].push(item);
+    return groups;
+  }, {});
   const selectedDiscountClaims = rewardClaims.filter((item) => item.reward_type === "Discount" && item.discount_event_id === activeId);
 
   return (
@@ -421,9 +448,29 @@ function RegistrationAnalytics({ initialTab = "events", registrationType = null 
       </div>
 
       {tab === "merch" && selectedVariants.length > 0 && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center gap-2"><Shirt className="text-violet-700" size={19} /><h2 className="font-extrabold">Shirt totals</h2></div>
-          <div className="mt-3 flex flex-wrap gap-2">{selectedVariants.map((item, index) => <span key={`${item.color}-${item.size}-${index}`} className="rounded-full bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-800">{item.color} · {item.size}: {item.total_quantity}</span>)}</div>
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center gap-3">
+            <Shirt className="text-violet-700" size={22} />
+            <h2 className="text-xl font-black text-slate-900">Shirt totals</h2>
+            <span className="rounded-full bg-violet-50 px-3 py-1.5 text-sm font-black text-violet-700">Total: {selectedVariantTotal}</span>
+          </div>
+          <div className="mt-6 grid gap-3 xl:grid-cols-4">
+            {Object.entries(selectedVariantGroups).map(([color, colorVariants]) => (
+              <div key={color} className="rounded-2xl bg-slate-50 p-4">
+                <div className="flex items-center gap-2 text-sm font-black uppercase text-slate-800">
+                  <span className={`h-3 w-3 rounded-full ${color.toLowerCase() === "beige" ? "bg-[#c8b18b]" : color.toLowerCase() === "black" ? "bg-slate-900" : color.toLowerCase() === "pink" ? "bg-pink-500" : color.toLowerCase() === "purple" ? "bg-violet-600" : "bg-slate-400"}`} />
+                  {color}
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {colorVariants.map((item, index) => (
+                    <span key={`${item.size}-${index}`} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700">
+                      {item.size} <strong className="ml-1 text-violet-700">{item.total_quantity}</strong>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
       )}
       {tab === "events" && selectedDiscountClaims.length > 0 && <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5"><h2 className="font-extrabold text-emerald-950">Registration discount reward claims</h2><div className="mt-3 flex flex-wrap gap-2">{selectedDiscountClaims.map((claim) => <span key={claim.id} className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-emerald-800">{claim.claimant_name || "Member"} · {claim.discount_percentage}% · {claim.claim_status}</span>)}</div></section>}
