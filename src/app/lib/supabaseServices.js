@@ -806,10 +806,29 @@ async function listPointBalances() {
   );
 }
 
+async function getMyOneCard() {
+  return runQuery(requireSupabase().from("one_card_cards").select("card_id").single());
+}
+
+async function lookupOneCard(cardId) {
+  return runQuery(requireSupabase().rpc("admin_lookup_one_card", { p_card_id: cardId }).single());
+}
+
+async function awardOneCardPoints(cardId, points, requestId) {
+  return runQuery(requireSupabase().rpc("admin_award_one_card_points", {
+    p_card_id: cardId,
+    p_points: points,
+    p_request_id: requestId,
+  }));
+}
+
 async function listPointLedger(userId = null) {
+  const columns = userId
+    ? "*, events(title)"
+    : "*, events(title), awarded_by:profiles!one_card_points_created_by_fkey(full_name, name)";
   let query = requireSupabase()
     .from("one_card_points")
-    .select("*, events(title)")
+    .select(columns)
     .order("created_at", { ascending: false });
   if (userId) query = query.eq("user_id", userId);
   return runQuery(query);
@@ -824,10 +843,41 @@ async function createPointsEntry(payload) {
       p_description: payload.description,
       p_entry_type: payload.entry_type || "earned",
       p_event_id: payload.event_id || null,
+      p_request_id: payload.request_id || null,
     },
   );
   if (error) throw error;
   return data;
+}
+
+async function listAdminPointsHistory(filters, page, pageSize, signal) {
+  const first = (page - 1) * pageSize;
+  let query = requireSupabase()
+    .from("one_card_admin_points_history")
+    .select("*", { count: "exact" })
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(first, first + pageSize - 1)
+    .abortSignal(signal);
+
+  for (const field of ["member_name", "local_church_name", "actor_name"]) {
+    const value = filters[field].trim();
+    if (value) query = query.ilike(field, `%${value.replace(/[\\%_]/g, "\\$&")}%`);
+  }
+  if (filters.from) query = query.gte("entry_date", filters.from);
+  if (filters.to) query = query.lte("entry_date", filters.to);
+
+  const { data, count, error } = await query;
+  if (error) throw error;
+  return { rows: data, count };
+}
+
+async function countPointLedgerEntries() {
+  const { count, error } = await requireSupabase()
+    .from("one_card_points")
+    .select("id", { count: "exact", head: true });
+  if (error) throw error;
+  return count;
 }
 
 async function listPosts({ publishedOnly = false } = {}) {
@@ -873,16 +923,18 @@ async function listRewards({ activeOnly = false } = {}) {
   return runQuery(query);
 }
 
-async function saveReward(reward) {
+async function saveReward(reward, previousStock) {
   const client = requireSupabase();
   if (reward.id) {
-    const { data, error } = await client
+    const { id, ...changes } = reward;
+    let update = client
       .from("rewards")
-      .update(reward)
-      .eq("id", reward.id)
-      .select("*")
-      .single();
+      .update(changes)
+      .eq("id", id);
+    if (previousStock !== undefined) update = update.eq("stock_quantity", previousStock);
+    const { data, error } = await update.select("*").maybeSingle();
     if (error) throw error;
+    if (!data) throw new Error("Unable to save: stock changed while you were editing. Reopen the reward to see current stock.");
     return data;
   }
   const { data, error } = await client
@@ -894,10 +946,15 @@ async function saveReward(reward) {
   return data;
 }
 
-async function submitRewardClaim(rewardId, selectedSize = null) {
+async function listAdminRewardInventory() {
+  return runQuery(requireSupabase().from("one_card_admin_reward_inventory").select("*").order("required_points"));
+}
+
+async function submitRewardClaim(rewardId, selectedSize, requestId) {
   const { data, error } = await requireSupabase().rpc("submit_reward_claim", {
     p_reward_id: rewardId,
     p_selected_size: selectedSize,
+    p_request_id: requestId,
   });
   if (error) throw error;
   return data;
@@ -932,6 +989,20 @@ async function listRewardClaims() {
       .select("*")
       .order("created_at", { ascending: false }),
   );
+}
+
+async function getMyRewardPoints() {
+  return runQuery(requireSupabase().rpc("get_my_reward_points").single());
+}
+
+async function listMyRewardClaimHolds(userId) {
+  return runQuery(requireSupabase()
+    .from("reward_claims")
+    .select("id, points_used")
+    .eq("user_id", userId)
+    .eq("claim_status", "Pending")
+    .eq("stock_reserved", true)
+    .order("created_at", { ascending: false }));
 }
 
 async function reviewRewardClaim(claimId, status, notes = null) {
@@ -1107,6 +1178,14 @@ async function setUserRole(userId, role) {
 }
 
 export {
+  awardOneCardPoints,
+  countPointLedgerEntries,
+  getMyOneCard,
+  getMyRewardPoints,
+  listAdminPointsHistory,
+  listAdminRewardInventory,
+  listMyRewardClaimHolds,
+  lookupOneCard,
   appendEventRegistrationSupplement,
   appendMerchPreorderSupplement,
   checkRegistrationIdentity,

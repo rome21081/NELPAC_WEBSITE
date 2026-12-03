@@ -1,22 +1,21 @@
 import { useState } from "react";
-import { QrCode } from "lucide-react";
 import {
   EmptyState,
   ErrorState,
   LoadingState,
 } from "../../components/DataState";
 import { useAuth } from "../../lib/authContext";
-import { getProfileDisplayName } from "../../lib/profileNames";
 import { useSupabaseData } from "../../lib/useSupabaseData";
 import {
-  getMyMembers,
+  getMyOneCard,
+  listLocalChurches,
   listOneCardRedeemCodes,
   listPointBalances,
   listPointLedger,
   listRedeemCodes,
   redeemOneCardCode,
 } from "../../lib/supabaseServices";
-import nelpacLogo from "../../../../NELPAC-LOGO.jpg";
+import { OneCardDisplay } from "./OneCardDisplay";
 
 function getRedeemCodeMessage(error) {
   const message = error?.message || "";
@@ -34,15 +33,16 @@ function getRedeemCodeMessage(error) {
 function UserOneCard() {
   const { user, profile } = useAuth();
   const { data, loading, error, reload } = useSupabaseData(async () => {
-    const [members, balances, ledger, rewardCodes, availableCodes] =
+    const [card, churches, balances, ledger, rewardCodes, availableCodes] =
       await Promise.all([
-        getMyMembers(user.id),
+        getMyOneCard(),
+        listLocalChurches(),
         listPointBalances(),
         listPointLedger(user.id),
         listRedeemCodes(user.id),
         listOneCardRedeemCodes(),
       ]);
-    return [{ members, balances, ledger, rewardCodes, availableCodes }];
+    return [{ card, churches, balances, ledger, rewardCodes, availableCodes }];
   }, [user?.id]);
   const [codeInput, setCodeInput] = useState("");
   const [redeeming, setRedeeming] = useState(false);
@@ -75,58 +75,25 @@ function UserOneCard() {
 
   if (loading) return <LoadingState label="Loading One Card..." />;
   const {
-    members = [],
+    card,
+    churches = [],
     balances = [],
     ledger = [],
     rewardCodes = [],
     availableCodes = [],
   } = data[0] || {};
-  const member = members[0];
   const points =
     balances.find((balance) => balance.user_id === user.id)?.points_balance ||
     0;
   return (
     <div className="space-y-5">
       <ErrorState message={error} />
-      <section
-        className="relative overflow-hidden rounded-[2rem] border border-white/10 p-6 text-white shadow-xl sm:p-8"
-        style={{
-          background:
-            "linear-gradient(135deg, #07142f 0%, #1d4ed8 58%, #0f766e 100%)",
-        }}
-      >
-        <img
-          src={nelpacLogo}
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-8 -top-10 h-56 w-56 object-contain opacity-10 mix-blend-screen"
-        />
-        <div className="relative flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-          <div>
-            <p className="text-blue-100 text-sm tracking-wide">
-              NELPAC One Card
-            </p>
-            <h1 className="mt-2" style={{ fontSize: "40px", fontWeight: 900 }}>
-              {points.toLocaleString()} pts
-            </h1>
-            <p className="mt-4 text-lg" style={{ fontWeight: 800 }}>
-              {getProfileDisplayName(
-                profile,
-                profile.email || "No name provided.",
-              )}
-            </p>
-            <p className="text-blue-100 text-sm">
-              {member?.local_church_name || "No member record"}
-            </p>
-          </div>
-          <div className="flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-2xl bg-white/95 text-slate-900 shadow-lg">
-            <QrCode style={{ width: 44, height: 44 }} />
-            <p className="mt-1 text-[10px] font-bold tracking-widest">
-              ONE CARD
-            </p>
-          </div>
-        </div>
-      </section>
+      <OneCardDisplay
+        cardId={card?.card_id}
+        profile={profile}
+        church={churches.find((church) => church.id === profile?.local_church_id)}
+        points={points}
+      />
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <h2 className="mb-1 text-lg font-black text-slate-950">
           Redeem One Card Code

@@ -3,15 +3,16 @@ import { Archive, Edit2, Package, Plus, RotateCcw, X } from "lucide-react";
 import { EmptyState, ErrorState, LoadingState } from "../../components/DataState";
 import { useAuth } from "../../lib/authContext";
 import { useSupabaseData } from "../../lib/useSupabaseData";
-import { listEvents, listMerchForms, listRewards, saveReward, uploadStorageImage } from "../../lib/supabaseServices";
+import { listAdminRewardInventory, listEvents, listMerchForms, saveReward, uploadStorageImage } from "../../lib/supabaseServices";
 
 const sizes = ["XS", "S", "M", "L", "XL", "XXL"];
 const emptyForm = { name: "", description: "", reward_type: "Others", custom_type: "", merch_form_id: "", available_sizes: [], discount_percentage: 10, discount_event_id: "", discount_registration_types: ["Pre-Registration"], required_points: "", stock_quantity: 0, image_url: "", is_active: true };
 
 function RewardsManagement() {
   const { profile } = useAuth();
-  const { data, loading, error, reload } = useSupabaseData(() => Promise.all([listRewards(), listMerchForms(), listEvents()]), []);
+  const { data, loading, error, reload } = useSupabaseData(() => Promise.all([listAdminRewardInventory(), listMerchForms(), listEvents()]), []);
   const [form, setForm] = useState(emptyForm);
+  const [originalStock, setOriginalStock] = useState(0);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState("");
   const [saving, setSaving] = useState(false);
@@ -37,6 +38,7 @@ function RewardsManagement() {
 
   const editReward = (reward) => {
     setMessage("");
+    setOriginalStock(reward.stock_quantity);
     setForm({
       id: reward.id,
       name: reward.name || "",
@@ -64,11 +66,14 @@ function RewardsManagement() {
     try {
       if (imageFile) setMessage("Compressing and uploading reward image...");
       const imageUrl = imageFile ? await uploadStorageImage("reward-images", imageFile, "rewards", profile.id) : form.image_url;
+      const { stock_quantity, ...details } = form;
+      const stock = Number(stock_quantity);
+      const stockChanged = Boolean(form.id) && stock !== originalStock;
       await saveReward({
-        ...form,
+        ...details,
         image_url: imageUrl || null,
         required_points: Number(form.required_points),
-        stock_quantity: Number(form.stock_quantity),
+        ...(!form.id || stockChanged ? { stock_quantity: stock } : {}),
         created_by: form.created_by || profile.id,
         custom_type: form.reward_type === "Others" ? form.custom_type || null : null,
         merch_form_id: ["Shirt", "ID Lace"].includes(form.reward_type) ? form.merch_form_id || null : null,
@@ -76,7 +81,7 @@ function RewardsManagement() {
         discount_percentage: form.reward_type === "Discount" ? Number(form.discount_percentage) : null,
         discount_event_id: form.reward_type === "Discount" ? form.discount_event_id || null : null,
         discount_registration_types: form.reward_type === "Discount" ? form.discount_registration_types : [],
-      });
+      }, stockChanged ? originalStock : undefined);
       const wasEditing = Boolean(form.id);
       resetForm();
       await reload();
@@ -101,7 +106,7 @@ function RewardsManagement() {
     setArchivingId(reward.id);
     setMessage("");
     try {
-      await saveReward({ ...reward, is_active: !willArchive });
+      await saveReward({ id: reward.id, is_active: !willArchive });
       await reload();
       setMessage(willArchive ? `${reward.name} archived and hidden from the active catalog.` : `${reward.name} restored to the active catalog.`);
     } catch (err) {
@@ -120,7 +125,10 @@ function RewardsManagement() {
       <select className="border rounded-xl px-3 py-2 text-sm" value={form.reward_type} onChange={(e) => setForm((f) => ({ ...f, reward_type: e.target.value }))}><option>Shirt</option><option>ID Lace</option><option>Discount</option><option>Others</option></select>
       <input required className="border rounded-xl px-3 py-2 text-sm" placeholder="Reward name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
       <input required type="number" min="1" className="border rounded-xl px-3 py-2 text-sm" placeholder="Required points" value={form.required_points} onChange={(e) => setForm((f) => ({ ...f, required_points: e.target.value }))} />
-      <input required type="number" min="0" className="border rounded-xl px-3 py-2 text-sm" placeholder="Stock" value={form.stock_quantity} onChange={(e) => setForm((f) => ({ ...f, stock_quantity: e.target.value }))} />
+      <label className="grid gap-1 text-sm font-bold text-slate-700">
+        Available stock
+        <input required type="number" min="0" className="rounded-xl border px-3 py-2 font-normal" value={form.stock_quantity} onChange={(e) => setForm((f) => ({ ...f, stock_quantity: e.target.value }))} />
+      </label>
       {form.reward_type === "Others" && <input required className="border rounded-xl px-3 py-2 text-sm md:col-span-3" placeholder="Specify reward type" value={form.custom_type} onChange={(e) => setForm((f) => ({ ...f, custom_type: e.target.value }))} />}
       {["Shirt", "ID Lace"].includes(form.reward_type) && <label className="text-sm font-bold text-slate-700 md:col-span-3">Connect to Merch Pre-Order (optional)<select value={form.merch_form_id} onChange={(e) => { const selected = merchForms.find((item) => item.id === e.target.value); setForm((f) => ({ ...f, merch_form_id: e.target.value, name: selected?.title || f.name })); }} className="mt-1 w-full rounded-xl border px-3 py-2 font-normal"><option value="">Manual reward</option>{merchForms.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
       {form.reward_type === "Shirt" && <div className="md:col-span-3 rounded-2xl border border-slate-200 p-4"><p className="text-sm font-bold text-slate-700">Available sizes</p><div className="mt-3 flex flex-wrap gap-2">{sizes.map((size) => <label key={size} className={`cursor-pointer rounded-xl border px-3 py-2 text-sm font-bold ${form.available_sizes.includes(size) ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-500"}`}><input type="checkbox" className="sr-only" checked={form.available_sizes.includes(size)} onChange={() => setForm((f) => ({ ...f, available_sizes: f.available_sizes.includes(size) ? f.available_sizes.filter((item) => item !== size) : [...f.available_sizes, size] }))} />{size}</label>)}</div></div>}
@@ -147,7 +155,11 @@ function RewardsManagement() {
         {reward.image_url ? <img src={reward.image_url} alt={reward.name} className="mb-3 max-h-56 w-full rounded-xl object-contain bg-slate-100" /> : <Package className="text-blue-700 mb-3" />}
         <p className="text-xs font-black uppercase tracking-wide text-blue-600">{reward.reward_type || "Reward"}</p><h2 className="text-slate-900" style={{ fontWeight: 700 }}>{reward.name}</h2>
         <p className="text-slate-500 text-sm">{reward.description || "No description"}</p>
-        <div className="flex justify-between mt-4 text-sm"><span>{reward.required_points} pts</span><span>{reward.stock_quantity} stock</span><span>{reward.is_active ? "Active" : "Inactive"}</span></div>
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <span>{reward.required_points} pts</span>
+          <span className="font-semibold text-slate-800">{reward.stock_quantity} available</span>
+          <span className="text-amber-800">{reward.reserved_quantity} reserved</span>
+        </div>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" onClick={() => editReward(reward)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-slate-600"><Edit2 style={{ width: 14, height: 14 }} /> Edit</button>
           <button type="button" disabled={archivingId === reward.id} onClick={() => toggleArchive(reward)} className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold disabled:opacity-50 ${reward.is_active === false ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-700"}`}>{reward.is_active === false ? <RotateCcw size={14} /> : <Archive size={14} />} {archivingId === reward.id ? "Saving..." : reward.is_active === false ? "Restore" : "Archive"}</button>
