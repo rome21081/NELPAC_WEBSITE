@@ -4,6 +4,10 @@ const cardPrefix = "NELPAC-ONE-CARD:";
 const cardIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const quietZone = 4;
 
+function formatOneCardSerial(serial) {
+  return serial == null ? "" : `No. ${String(serial).padStart(4, "0")}`;
+}
+
 function oneCardQrValue(cardId) {
   return cardPrefix + cardId;
 }
@@ -29,4 +33,4 @@ function createOneCardQr(cardId) {
   return { size: modules.size + quietZone * 2, path: segments.join("") };
 }
 
-export { createOneCardQr, oneCardQrValue, parseOneCardQr };
+export { createOneCardQr, formatOneCardSerial, oneCardQrValue, parseOneCardQr };

@@ -90,6 +90,7 @@ function UserOneCard() {
       <ErrorState message={error} />
       <OneCardDisplay
         cardId={card?.card_id}
+        printSerial={card?.print_serial}
         profile={profile}
         church={churches.find((church) => church.id === profile?.local_church_id)}
         points={points}

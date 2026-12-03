@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { CreditCard, QrCode } from "lucide-react";
 import { OneCardAvatar } from "../../components/OneCardAvatar";
-import { createOneCardQr } from "../../lib/oneCardQr";
+import { createOneCardQr, formatOneCardSerial } from "../../lib/oneCardQr";
 import { getProfileDisplayName } from "../../lib/profileNames";
 import nelpacLogo from "../../../../NELPAC-LOGO.jpg";
 
-function OneCardDisplay({ cardId, profile, church, points }) {
+function OneCardDisplay({ cardId, printSerial, profile, church, points }) {
   const [showBack, setShowBack] = useState(false);
   const qr = useMemo(() => createOneCardQr(cardId), [cardId]);
+  const serial = formatOneCardSerial(printSerial);
 
   return (
     <section className="relative isolate overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#07142f] via-blue-700 to-teal-700 p-6 text-white shadow-xl sm:p-8">
@@ -17,7 +18,10 @@ function OneCardDisplay({ cardId, profile, church, points }) {
         className="pointer-events-none absolute -right-8 -top-10 h-56 w-56 object-contain opacity-30 mix-blend-multiply contrast-110"
       />
       <div className="relative flex flex-wrap items-start justify-between gap-4">
-        <p className="text-sm font-bold tracking-wide text-blue-100">NELPAC One Card</p>
+        <div>
+          <p className="text-sm font-bold tracking-wide text-blue-100">NELPAC One Card</p>
+          {serial && <p className="mt-1 text-xs font-bold text-amber-200">First Edition · {serial}</p>}
+        </div>
         <button
           type="button"
           disabled={!cardId}

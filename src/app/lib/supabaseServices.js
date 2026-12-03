@@ -807,7 +807,16 @@ async function listPointBalances() {
 }
 
 async function getMyOneCard() {
-  return runQuery(requireSupabase().from("one_card_cards").select("card_id").single());
+  return runQuery(requireSupabase().from("one_card_cards").select("card_id, print_serial").single());
+}
+
+async function searchOneCardPrints(search, page, pageSize, signal) {
+  const first = (page - 1) * pageSize;
+  return runQuery(requireSupabase()
+    .rpc("admin_search_one_card_prints", { p_search: search })
+    .order("print_serial")
+    .range(first, first + pageSize)
+    .abortSignal(signal));
 }
 
 async function lookupOneCard(cardId) {
@@ -1181,6 +1190,7 @@ export {
   awardOneCardPoints,
   countPointLedgerEntries,
   getMyOneCard,
+  searchOneCardPrints,
   getMyRewardPoints,
   listAdminPointsHistory,
   listAdminRewardInventory,

@@ -1,18 +1,19 @@
 import { useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { CheckCircle2, Coins, Edit2, Gift, KeyRound, PackageCheck, Plus, ShieldCheck, XCircle } from "lucide-react";
+import { CheckCircle2, Coins, Edit2, Gift, KeyRound, PackageCheck, Plus, Printer, ShieldCheck, XCircle } from "lucide-react";
 import { EmptyState, ErrorState, LoadingState } from "../../components/DataState";
 import { useSupabaseData } from "../../lib/useSupabaseData";
 import { countPointLedgerEntries, createPointsEntry, listEvents, listOneCardRedeemCodes, listPointBalances, listRewardClaims, markRewardClaimClaimed, reviewRewardClaim, saveOneCardRedeemCode } from "../../lib/supabaseServices";
 import { RewardsManagement } from "./RewardsManagement";
 import { OneCardScanner } from "./OneCardScanner";
 import { OneCardPointsHistory } from "./OneCardPointsHistory";
+import { OneCardPrintCenter } from "./OneCardPrintCenter";
 
 const emptyCode = { id: "", code: "", points: "", claim_limit: "", expires_at: "", is_active: true, event_id: "" };
 
 function NelpacOneCardAdmin() {
   const [params, setParams] = useSearchParams();
-  const initialSection = ["codes", "rewards", "claims"].includes(params.get("section")) ? params.get("section") : "codes";
+  const initialSection = ["codes", "rewards", "claims", "print"].includes(params.get("section")) ? params.get("section") : "codes";
   const [section, setSection] = useState(initialSection);
   const chooseSection = (value) => { setSection(value); setParams({ section: value }, { replace: true }); };
   const { data, loading, error, reload } = useSupabaseData(async () => {
@@ -71,13 +72,15 @@ function NelpacOneCardAdmin() {
     { id: "codes", label: "Codes & Points", icon: KeyRound },
     { id: "rewards", label: "Rewards Management", icon: Gift },
     { id: "claims", label: "Claim Management", icon: ShieldCheck },
+    { id: "print", label: "Print Cards", icon: Printer },
   ];
   return <div className="space-y-6">
-    <header className="overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-6 text-white shadow-xl sm:p-8"><p className="text-xs font-black uppercase tracking-[.22em] text-blue-200">NELPAC One Card Administration</p><h1 className="mt-2 text-3xl font-black">Rewards and points, beautifully organized.</h1><p className="mt-2 max-w-2xl text-sm text-slate-300">Configure earning codes, publish rewards, and verify every claim from one focused workspace.</p><div className="mt-6 grid gap-2 md:grid-cols-3">{tabs.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => chooseSection(id)} className={`flex items-center gap-3 rounded-2xl border p-4 text-left text-sm font-black transition ${section === id ? "border-white bg-white text-slate-950 shadow-lg" : "border-white/15 bg-white/5 text-white hover:bg-white/10"}`}><span className={`rounded-xl p-2 ${section === id ? "bg-blue-50 text-blue-700" : "bg-white/10"}`}><Icon size={18} /></span>{label}</button>)}</div></header>
+    <header className="overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-6 text-white shadow-xl sm:p-8"><p className="text-xs font-black uppercase tracking-[.22em] text-blue-200">NELPAC One Card Administration</p><h1 className="mt-2 text-3xl font-black">Rewards and points, beautifully organized.</h1><p className="mt-2 max-w-2xl text-sm text-slate-300">Configure earning codes, publish rewards, and verify every claim from one focused workspace.</p><div className="mt-6 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">{tabs.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => chooseSection(id)} className={`flex items-center gap-3 rounded-2xl border p-4 text-left text-sm font-black transition ${section === id ? "border-white bg-white text-slate-950 shadow-lg" : "border-white/15 bg-white/5 text-white hover:bg-white/10"}`}><span className={`rounded-xl p-2 ${section === id ? "bg-blue-50 text-blue-700" : "bg-white/10"}`}><Icon size={18} /></span>{label}</button>)}</div></header>
     <ErrorState message={error || (message.includes("Unable") ? message : "")} />
     {message && !message.includes("Unable") && <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-700">{message}</p>}
 
     {section === "rewards" && <RewardsManagement />}
+    {section === "print" && <OneCardPrintCenter />}
     {section === "codes" && <div className="space-y-5">
       <OneCardScanner onAward={() => reload({ silent: true })} />
       <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-2xl border bg-white p-4"><Coins className="text-amber-600" /><p className="mt-3 text-2xl font-black">{balances.reduce((sum, row) => sum + Number(row.points_balance || 0), 0)}</p><span className="text-xs font-bold uppercase text-slate-400">Points in circulation</span></div><div className="rounded-2xl border bg-white p-4"><KeyRound className="text-blue-600" /><p className="mt-3 text-2xl font-black">{codes.filter((code) => code.is_active).length}</p><span className="text-xs font-bold uppercase text-slate-400">Active codes</span></div><div className="rounded-2xl border bg-white p-4"><PackageCheck className="text-emerald-600" /><p className="mt-3 text-2xl font-black">{ledgerCount.toLocaleString()}</p><span className="text-xs font-bold uppercase text-slate-400">Ledger entries</span></div></div>

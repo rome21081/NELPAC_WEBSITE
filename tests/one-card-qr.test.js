@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import jsQR from "jsqr";
-import { createOneCardQr, oneCardQrValue, parseOneCardQr } from "../src/app/lib/oneCardQr.js";
+import { createOneCardQr, formatOneCardSerial, oneCardQrValue, parseOneCardQr } from "../src/app/lib/oneCardQr.js";
+
+test("First Edition print numbers are padded and retain every digit", () => {
+  assert.equal(formatOneCardSerial(42), "No. 0042");
+  assert.equal(formatOneCardSerial(10042), "No. 10042");
+  assert.equal(formatOneCardSerial(null), "");
+});
 
 function scanGeneratedCode(cardId) {
   const qr = createOneCardQr(cardId);

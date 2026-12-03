@@ -64,6 +64,14 @@ test("One Card roles, idempotent awards and atomic reward reservations", { skip:
   assert.match(alexCard, /^[a-f0-9-]{36}$/);
   assert.match(jamieCard, /^[a-f0-9-]{36}$/);
   assert.notEqual(alexCard, jamieCard);
+  const alexPrintNumber = await sql("select print_serial from public.one_card_cards;", alex);
+  const jamiePrintNumber = await sql("select print_serial from public.one_card_cards;", jamie);
+  assert.match(alexPrintNumber, /^\d+$/);
+  assert.notEqual(alexPrintNumber, jamiePrintNumber);
+  assert.equal(await sql(`select card_id from public.admin_search_one_card_prints('No. ${alexPrintNumber.padStart(4, "0")}');`, admin), alexCard);
+  assert.equal(await sql(`select card_id from public.admin_search_one_card_prints('${jamieCard}');`, admin), jamieCard);
+  assert.equal(await sql(`select count(*) from public.admin_search_one_card_prints('test alex') where card_id = '${alexCard}';`, admin), "1");
+  await assert.rejects(sql("select * from public.admin_search_one_card_prints();", alex), /Only admins can search print cards/);
   assert.equal(await sql(`select card_id from public.one_card_cards where user_id = '${jamie}';`, alex), "");
 
   const duplicateCardUser = await createProfile("Test Duplicate");
