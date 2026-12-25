@@ -187,3 +187,21 @@ test("One Card roles, idempotent awards and atomic reward reservations", { skip:
   assert.equal(await balance(loser), "40");
   assert.equal(await sql(`select discount_percentage from public.registration_discount_vouchers where claim_id = '${discountClaim}';`, loser), "20");
 });
+
+test("One Card print serials follow registration chronology instead of alphabetical names", { skip: !database }, async () => {
+  const registeredFirst = await createProfile("Zebra Registered First");
+  await sql("select pg_sleep(0.01);");
+  const registeredSecond = await createProfile("Aaron Registered Second");
+  const serialOrder = await sql(`select (
+    first_auth.created_at < second_auth.created_at
+    and first_card.print_serial < second_card.print_serial
+  )::text
+  from auth.users first_auth
+  join public.one_card_cards first_card on first_card.user_id = first_auth.id
+  cross join auth.users second_auth
+  join public.one_card_cards second_card on second_card.user_id = second_auth.id
+  where first_auth.id = '${registeredFirst}'
+    and second_auth.id = '${registeredSecond}';`);
+
+  assert.equal(serialOrder, "true");
+});
