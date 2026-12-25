@@ -10,7 +10,6 @@ import {
   getMyOneCard,
   listLocalChurches,
   listOneCardRedeemCodes,
-  listPointBalances,
   listPointLedger,
   listRedeemCodes,
   redeemOneCardCode,
@@ -33,16 +32,15 @@ function getRedeemCodeMessage(error) {
 function UserOneCard() {
   const { user, profile } = useAuth();
   const { data, loading, error, reload } = useSupabaseData(async () => {
-    const [card, churches, balances, ledger, rewardCodes, availableCodes] =
+    const [card, churches, ledger, rewardCodes, availableCodes] =
       await Promise.all([
         getMyOneCard(),
         listLocalChurches(),
-        listPointBalances(),
         listPointLedger(user.id),
         listRedeemCodes(user.id),
         listOneCardRedeemCodes(),
       ]);
-    return [{ card, churches, balances, ledger, rewardCodes, availableCodes }];
+    return [{ card, churches, ledger, rewardCodes, availableCodes }];
   }, [user?.id]);
   const [codeInput, setCodeInput] = useState("");
   const [redeeming, setRedeeming] = useState(false);
@@ -77,14 +75,10 @@ function UserOneCard() {
   const {
     card,
     churches = [],
-    balances = [],
     ledger = [],
     rewardCodes = [],
     availableCodes = [],
   } = data[0] || {};
-  const points =
-    balances.find((balance) => balance.user_id === user.id)?.points_balance ||
-    0;
   return (
     <div className="space-y-5">
       <ErrorState message={error} />
@@ -93,7 +87,6 @@ function UserOneCard() {
         printSerial={card?.print_serial}
         profile={profile}
         church={churches.find((church) => church.id === profile?.local_church_id)}
-        points={points}
       />
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <h2 className="mb-1 text-lg font-black text-slate-950">

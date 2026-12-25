@@ -1,18 +1,20 @@
 import { createOneCardQr, formatOneCardSerial } from "./oneCardQr";
+import frontBackgroundUrl from "../assets/one-card-front-background.png";
+import backBackgroundUrl from "../assets/one-card-back-background.png";
 
 const width = 1011;
 const height = 638;
+const designWidth = 1220;
+const designHeight = 768;
 const dpi = 300;
-const navy = "#091a39";
-const gold = "#fde68a";
 
-function printText(context, value, x, y, size, maxWidth, color, weight = 600) {
-  context.font = `${weight} ${size}px Arial, sans-serif`;
+function printText(context, value, x, y, size, maxWidth, color, weight = 600, family = "Arial, sans-serif", outlineColor = null) {
+  context.font = `${weight} ${size}px ${family}`;
   let text = value;
   const measured = context.measureText(text).width;
   if (measured > maxWidth) {
     const fontSize = Math.max(Math.round(size * 0.65), Math.floor(size * maxWidth / measured));
-    context.font = `${weight} ${fontSize}px Arial, sans-serif`;
+    context.font = `${weight} ${fontSize}px ${family}`;
     if (context.measureText(text).width > maxWidth) {
       const letters = Array.from(text);
       while (letters.length && context.measureText(`${letters.join("")}…`).width > maxWidth) {
@@ -22,14 +24,18 @@ function printText(context, value, x, y, size, maxWidth, color, weight = 600) {
     }
   }
   context.fillStyle = color;
+  context.save();
+  if (outlineColor) {
+    context.strokeStyle = outlineColor;
+    context.lineWidth = Math.max(1, size * .025);
+    context.lineJoin = "round";
+    context.strokeText(text, x, y);
+  }
+  context.shadowColor = "rgba(63, 40, 29, .24)";
+  context.shadowBlur = 2;
+  context.shadowOffsetY = 1;
   context.fillText(text, x, y);
-}
-
-function panel(context, x, y, panelWidth, panelHeight, radius, fill) {
-  context.beginPath();
-  context.roundRect(x, y, panelWidth, panelHeight, radius);
-  context.fillStyle = fill;
-  context.fill();
+  context.restore();
 }
 
 function createCanvas() {
@@ -38,75 +44,102 @@ function createCanvas() {
   canvas.height = height;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("This browser could not prepare the print template.");
+  context.scale(designWidth / width, designHeight / height);
   return { canvas, context };
 }
 
 function drawFront(context, card, photo) {
-  const background = context.createLinearGradient(0, 0, width, height);
-  background.addColorStop(0, navy);
-  background.addColorStop(0.63, "#173e83");
-  background.addColorStop(1, "#126153");
-  context.fillStyle = background;
-  context.fillRect(0, 0, width, height);
+  context.drawImage(photo.frontBackground, 0, 0, designWidth, designHeight);
 
-  printText(context, "NELPAC ONE CARD", 56, 104, 45, 590, "#fff", 800);
-  panel(context, 710, 56, 245, 60, 16, gold);
-  context.textAlign = "center";
-  printText(context, "FIRST EDITION", 832, 95, 24, 215, navy, 800);
-  context.textAlign = "left";
-
-  const photoSize = 232;
-  panel(context, 56, 165, photoSize, photoSize, 24, "#dbeafe");
-  if (photo) {
-    const crop = Math.min(photo.width, photo.height);
+  const photoSize = 281;
+  context.fillStyle = "#18263b";
+  context.beginPath();
+  context.roundRect(62, 233, photoSize, photoSize, 42);
+  context.fill();
+  if (photo?.member) {
+    const memberPhoto = photo.member;
+    const crop = Math.min(memberPhoto.width, memberPhoto.height);
     context.save();
+    context.beginPath();
+    context.roundRect(62, 233, photoSize, photoSize, 42);
     context.clip();
-    context.drawImage(photo, (photo.width - crop) / 2, (photo.height - crop) / 2, crop, crop, 56, 165, photoSize, photoSize);
+    context.drawImage(memberPhoto, (memberPhoto.width - crop) / 2, (memberPhoto.height - crop) / 2, crop, crop, 62, 233, photoSize, photoSize);
     context.restore();
   } else {
     const initials = card.full_name.split(/\s+/u).slice(0, 2).map((part) => [...part][0]).join("").toUpperCase();
     context.textAlign = "center";
-    printText(context, initials, 172, 307, 70, 190, navy, 800);
+    printText(context, initials || "NELPAC", 202, 397, 76, 230, "#dce5f3", 800);
     context.textAlign = "left";
   }
 
-  context.font = "800 49px Arial, sans-serif";
-  const midpoint = Math.floor(card.full_name.length / 2);
-  const lineBreak = card.full_name.indexOf(" ", midpoint);
-  if (lineBreak !== -1 && context.measureText(card.full_name).width > 635) {
-    printText(context, card.full_name.slice(0, lineBreak), 320, 197, 42, 635, "#fff", 800);
-    printText(context, card.full_name.slice(lineBreak + 1), 320, 244, 42, 635, "#fff", 800);
-  } else {
-    printText(context, card.full_name, 320, 220, 49, 635, "#fff", 800);
-  }
-  printText(context, "LOCAL CHURCH", 320, 280, 21, 635, gold, 800);
-  printText(context, card.local_church_name || "No local church assigned", 320, 323, 33, 635, "#eaf4ff");
-  printText(context, "DISTRICT", 320, 381, 21, 635, gold, 800);
-  printText(context, card.district || "No district assigned", 320, 423, 33, 635, "#eaf4ff");
-
-  context.fillStyle = "#ffffff44";
-  context.fillRect(56, 494, 899, 2);
-  printText(context, formatOneCardSerial(card.print_serial), 56, 566, 44, 450, gold, 800);
-}
-
-function drawBack(context, card, qr) {
-  context.fillStyle = "#fff";
-  context.fillRect(0, 0, width, height);
-  context.fillStyle = navy;
-  context.fillRect(0, 0, width, 124);
-  context.textAlign = "center";
-  printText(context, "NELPAC ONE CARD", width / 2, 80, 42, width - 100, "#fff", 800);
-
-  const scale = Math.floor(360 / qr.size);
+  printText(context, card.full_name, 366, 274, 56, 625, "#110f0e", 900, "'Cooper Black', Georgia, serif");
+  printText(context, "LOCAL CHURCH:", 368, 327, 26, 620, "#641d22", 500, "Arial, sans-serif", "rgba(255, 255, 255, .9)");
   context.save();
-  context.translate(Math.floor((width - qr.size * scale) / 2), 145);
-  context.scale(scale, scale);
-  context.fillStyle = "#000";
-  context.fill(new Path2D(qr.path));
+  context.translate(385, 383);
+  context.scale(.72, 1);
+  printText(context, card.local_church_name || "No local church assigned", 0, 0, 44, 610, "#a63ba3", 900, "Impact, 'Arial Narrow', sans-serif", "rgba(255, 255, 255, .9)");
+  context.restore();
+  printText(context, "DISTRICT:", 368, 440, 26, 620, "#641d22", 500, "Arial, sans-serif", "rgba(255, 255, 255, .9)");
+  const district =
+    card.district === "ISED"
+      ? "ISED [ISABELA SOUTHEAST DISTRICT]"
+      : card.district === "ISIED"
+        ? "ISIED [ISABELA SOUTH IFUGAO EAST DISTRICT]"
+        : card.district || "No district assigned";
+  context.save();
+  context.translate(385, 502);
+  context.scale(.64, 1);
+  printText(context, district, 0, 0, 44, 610, "#efa91b", 900, "Impact, 'Arial Narrow', sans-serif", "rgba(91, 58, 15, .9)");
   context.restore();
 
-  printText(context, `First Edition · ${formatOneCardSerial(card.print_serial)}`, width / 2, 547, 30, width - 100, navy, 800);
-  printText(context, "Show this card to a NELPAC administrator.", width / 2, 588, 23, width - 100, navy);
+  context.textAlign = "left";
+  const serialNumber = formatOneCardSerial(card.print_serial).replace(/^No\.\s*/, "");
+  printText(context, serialNumber, 145, 721, 51, 140, "#7a1717", 900, "Georgia, serif");
+}
+
+function drawBack(context, card, qr, photo) {
+  context.drawImage(photo.backBackground, 0, 0, designWidth, designHeight);
+
+  const panelSize = 330;
+  const qrSize = 330;
+  const qrX = (designWidth - qrSize) / 2;
+  const qrY = 237;
+  context.fillStyle = "#fff";
+  context.fillRect((designWidth - panelSize) / 2, qrY, panelSize, panelSize);
+
+  const scale = qrSize / qr.size;
+  context.save();
+  context.translate(qrX, qrY);
+  context.scale(scale, scale);
+  const qrGradient = context.createLinearGradient(0, qr.size, qr.size, 0);
+  qrGradient.addColorStop(0, "#f2a51b");
+  qrGradient.addColorStop(.28, "#ed3d51");
+  qrGradient.addColorStop(.58, "#8753ad");
+  qrGradient.addColorStop(.78, "#4e83d8");
+  qrGradient.addColorStop(1, "#20aee8");
+  context.fillStyle = qrGradient;
+  const qrPath = new Path2D(qr.path);
+  context.fill(qrPath);
+  context.strokeStyle = "#fff";
+  context.lineWidth = .12;
+  context.stroke(qrPath);
+  context.restore();
+
+  const serialNumber = formatOneCardSerial(card.print_serial).replace(/^No\.\s*/, "");
+  context.textAlign = "left";
+  context.font = "900 31px Impact, 'Arial Narrow', sans-serif";
+  context.strokeStyle = "#fffdfa";
+  context.lineWidth = 3;
+  context.lineJoin = "round";
+  context.strokeText(serialNumber, 665, 628);
+  context.fillStyle = "#17120f";
+  context.shadowColor = "rgba(63, 40, 29, .24)";
+  context.shadowBlur = 2;
+  context.shadowOffsetY = 1;
+  context.fillText(serialNumber, 665, 628);
+  context.shadowColor = "transparent";
+  context.shadowBlur = 0;
+  context.shadowOffsetY = 0;
 }
 
 async function exportJpeg(canvas) {
@@ -123,29 +156,41 @@ async function exportJpeg(canvas) {
   return new Blob([bytes.slice(0, 2), new Uint8Array(jfif), bytes.slice(2)], { type: "image/jpeg" });
 }
 
+async function loadAssetBitmap(url, signal) {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error("This browser could not load the One Card artwork.");
+  return createImageBitmap(await response.blob());
+}
+
 async function createOneCardPrintFiles(card, signal) {
   const qr = createOneCardQr(card.card_id);
   if (!qr || !formatOneCardSerial(card.print_serial)) throw new Error("This card is missing a card ID or print number.");
 
-  let photo = null;
-  if (card.avatar_url) {
-    try {
-      const response = await fetch(card.avatar_url, { signal });
-      if (response.ok) photo = await createImageBitmap(await response.blob());
-    } catch (error) {
-      if (signal.aborted) throw error;
-    }
-  }
-
-  const front = createCanvas();
-  const back = createCanvas();
+  const [backBackground, frontBackground] = await Promise.all([
+    loadAssetBitmap(backBackgroundUrl, signal),
+    loadAssetBitmap(frontBackgroundUrl, signal),
+  ]);
+  const photo = { backBackground, frontBackground };
   try {
+    if (card.avatar_url) {
+      try {
+        const response = await fetch(card.avatar_url, { signal });
+        if (response.ok) photo.member = await createImageBitmap(await response.blob());
+      } catch (error) {
+        if (signal.aborted) throw error;
+      }
+    }
+
+    const front = createCanvas();
+    const back = createCanvas();
     drawFront(front.context, card, photo);
-    drawBack(back.context, card, qr);
+    drawBack(back.context, card, qr, photo);
     const [frontFile, backFile] = await Promise.all([exportJpeg(front.canvas), exportJpeg(back.canvas)]);
-    return { front: frontFile, back: backFile, hasPhoto: Boolean(photo) };
+    return { front: frontFile, back: backFile, hasPhoto: Boolean(photo.member) };
   } finally {
-    photo?.close();
+    photo.backBackground.close();
+    photo.frontBackground.close();
+    photo.member?.close();
   }
 }
 
