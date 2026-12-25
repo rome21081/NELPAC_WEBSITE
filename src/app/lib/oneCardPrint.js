@@ -44,7 +44,7 @@ function createCanvas() {
   canvas.height = height;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("This browser could not prepare the print template.");
-  context.scale(designWidth / width, designHeight / height);
+  context.scale(width / designWidth, height / designHeight);
   return { canvas, context };
 }
 
